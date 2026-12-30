@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>名古屋タクシー乗務員情報</title>
+
+<style>
+
+/* ===== 基本設定 ===== */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  font-family: "Meiryo", sans-serif;
+  background: linear-gradient(#185493, #5ca9d5);
+  color: white;
+  min-height: 100vh;
+}
+
+.container {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+/* ===== 日付・時刻・駅選 ===== */
+
+.date-station-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.date-clock-group {
+  min-width: 0;
+}
+
+.date {
+  font-size: clamp(21px, 5.8vw, 38px);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.clock {
+  font-size: clamp(40px, 10vw, 68px);
+  font-weight: bold;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.station-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: white;
+  color: #17263d;
+  padding: 10px;
+  border-radius: 16px;
+  font-size: clamp(20px, 5vw, 32px);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+#stationColor {
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: white;
+  background: #d32f2f;
+}
+
+/* ===== 情報カード ===== */
+
+.card {
+  width: 100%;
+  background: white;
+  color: #17263d;
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.warning {
+  background: #ffe1dc;
+  color: #b9322b;
+  text-align: center;
+  font-weight: bold;
+}
+
+/* ===== 鉄道・セントレア横並び ===== */
+
+.transport-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  align-items: stretch;
+}
+
+.transport-card {
+  min-width: 0;
+  padding: 12px 8px;
+  overflow-wrap: anywhere;
+}
+
+.transport-card h2 {
+  font-size: clamp(13px, 3.5vw, 18px);
+  line-height: 1.4;
+  margin: 0 0 12px;
+}
+
+#trainAlert,
+#flightAlert {
+  font-size: clamp(12px, 3vw, 16px);
+  line-height: 1.5;
+}
+
+/* ===== 気温 ===== */
+
+.temperature {
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
+}
+
+.high {
+  color: #ce302a;
+  font-size: 38px;
+  font-weight: bold;
+}
+
+.low {
+  color: #1769c4;
+  font-size: 38px;
+  font-weight: bold;
+}
+
+/* ===== 時間別天気 ===== */
+
+.hourly {
+  display: flex;
+  justify-content: space-between;
+  text-align: center;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.hourly div {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(11px, 2.7vw, 15px);
+}
+
+.sun {
+  font-size: clamp(22px, 6vw, 30px);
+}
+
+/* ===== イベント ===== */
+
+.event {
+  padding: 10px 0;
+  border-bottom: 1px solid #ddd;
+  white-space: pre-line;
+}
+
+.note {
+  font-size: 12px;
+  color: #667;
+}
+
+/* ===== Androidスマホ向け ===== */
+
+@media (max-width: 480px) {
+
+  .container {
+    padding: 12px;
+  }
+
+  .card {
+    border-radius: 18px;
+    padding: 12px;
+  }
+
+  .station-badge {
+    padding: 8px 6px;
+    gap: 5px;
+  }
+
+  #stationColor {
+    padding: 7px;
+  }
+
+}
+/* ===== 天気予報をコンパクトにする ===== */
+
+/* ===== 天気予報をさらにコンパクトに ===== */
+
+.weather-card {
+  background: white;
+  color: #17263d;
+  border-radius: 18px;
+  padding: 6px 12px;
+  margin-bottom: 14px;
+}
+
+.weather-card .temperature {
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.weather-card .high,
+.weather-card .low {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.weather-card .hourly {
+  margin-top: 5px;
+  gap: 2px;
+}
+
+.weather-card .hourly div {
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.weather-card .sun {
+  font-size: 19px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <!-- ===== 日付・時刻・駅選 ===== -->
+
+  <div class="date-station-row">
+
+    <div class="date-clock-group">
+
+      <div class="date" id="date"></div>
+
+      <div class="clock" id="clock"></div>
+
+    </div>
+
+    <div class="station-badge">
+
+      <span id="stationColor">赤</span>
+
+      <span>駅選</span>
+
+    </div>
+
+  </div>
+
+
+  <!-- ===== 公共交通機関・セントレア ===== -->
+
+  <div class="transport-row">
+
+    <!-- 左：鉄道情報 -->
+
+    <div class="card warning transport-card">
+
+      <h2>🚆 公共交通機関情報</h2>
+
+      <div id="trainAlert">
+        運行情報：取得中...
+      </div>
+
+    </div>
+
+
+    <!-- 右：セントレア -->
+
+    <div class="card warning transport-card">
+
+      <h2>✈️ セントレア到着便</h2>
+
+      <div id="flightAlert">
+        到着便情報：取得中...
+      </div>
+
+    </div>
+
+  </div>
+
+
+<!-- ===== 天気予報 ===== -->
+<!-- ===== 天気予報 ===== -->
+
+<div class="card weather-card">
+
+  <div class="temperature">
+
+    <div>
+      最高気温
+      <div class="high" id="high">--℃</div>
+    </div>
+
+    <div>
+      最低気温
+      <div class="low" id="low">--℃</div>
+    </div>
+
+  </div>
+
+  <div class="hourly" id="hourly">
+    天気予報を取得中...
+  </div>
+
+</div>
+
+
+<!-- ===== イベント情報 ===== -->
+
+<div class="card event-card">
+
+  <h2>👥 本日・明日のイベント</h2>
+
+  <div id="eventList">
+    イベント情報を取得中...
+  </div>
+
+</div>
+
+
+<script>
+
+/* =====================================
+   日付・時刻・駅選
+===================================== */
+
+function updateClock() {
+
+  const now = new Date();
+
+  const time = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(now);
+
+  document.getElementById("clock").textContent = time;
+
+  const weekday = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    weekday: "short"
+  }).format(now);
+
+  const dateOnly = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    month: "long",
+    day: "numeric"
+  }).format(now);
+
+  const weekdayColor =
+    weekday === "日" ? "#ff3333" : "#ffffff";
+
+  document.getElementById("date").innerHTML =
+    dateOnly +
+    '（<span style="color:' + weekdayColor + ';">' +
+    weekday +
+    '</span>）';
+
+  updateStationColor();
+
+}
+
+
+/* ===== 駅選自動切替 ===== */
+
+function updateStationColor() {
+
+  const now = new Date();
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    hourCycle: "h23"
+  }).formatToParts(now);
+
+  const value = type =>
+    Number(parts.find(p => p.type === type).value);
+
+  const year = value("year");
+  const month = value("month");
+  const day = value("day");
+  const hour = value("hour");
+
+  // 午前4時より前は前日の駅選
+
+  const currentDay =
+    Date.UTC(year, month - 1, day) -
+    (hour < 4 ? 86400000 : 0);
+
+  // 2026年12月27日 午前4時を赤の基準
+
+  const baseDay = Date.UTC(2026, 11, 27);
+
+  const days = Math.floor(
+    (currentDay - baseDay) / 86400000
+  );
+
+  const colors = [
+    { name: "赤", color: "#d32f2f" },
+    { name: "緑", color: "#00875a" },
+    { name: "青", color: "#1565c0" }
+  ];
+
+  const index = ((days % 3) + 3) % 3;
+
+  const station = colors[index];
+
+  const element =
+    document.getElementById("stationColor");
+
+  element.textContent = station.name;
+  element.style.backgroundColor = station.color;
+
+}
+
+updateClock();
+
+setInterval(updateClock, 30000);
+
+</script>
+
+
+<script>
+
+/* =====================================
+   天気予報
+===================================== */
+
+function getWeatherIcon(code) {
+
+  if (code === 0) return "☀️";
+
+  if (code === 1 || code === 2) return "🌤️";
+
+  if (code === 3) return "☁️";
+
+  if (code === 45 || code === 48) return "🌫️";
+
+  if (code >= 51 && code <= 67) return "🌧️";
+
+  if (code >= 71 && code <= 77) return "❄️";
+
+  if (code >= 80 && code <= 82) return "🌦️";
+
+  if (code >= 85 && code <= 86) return "🌨️";
+
+  if (code >= 95) return "⛈️";
+
+  return "🌡️";
+
+}
+
+
+async function loadWeather() {
+
+  const url =
+    "https://api.open-meteo.com/v1/forecast" +
+    "?latitude=35.1815" +
+    "&longitude=136.9066" +
+    "&daily=temperature_2m_max,temperature_2m_min" +
+    "&hourly=temperature_2m,weather_code,precipitation_probability" +
+    "&timezone=Asia%2FTokyo" +
+    "&forecast_days=1";
+
+  try {
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error("天気データの取得に失敗");
+    }
+
+    const data = await response.json();
+
+    document.getElementById("high").textContent =
+      Math.round(data.daily.temperature_2m_max[0]) + "℃";
+
+    document.getElementById("low").textContent =
+      Math.round(data.daily.temperature_2m_min[0]) + "℃";
+
+    const hours = [6, 9, 12, 15, 18];
+
+    const hourly =
+      document.getElementById("hourly");
+
+    hourly.innerHTML = "";
+
+    hours.forEach(hour => {
+
+      const index = data.hourly.time.findIndex(
+        time => Number(time.slice(11, 13)) === hour
+      );
+
+      if (index === -1) return;
+
+      const temp =
+        Math.round(data.hourly.temperature_2m[index]);
+
+      const code =
+        data.hourly.weather_code[index];
+
+      const rain =
+        data.hourly.precipitation_probability[index];
+
+      const icon = getWeatherIcon(code);
+
+      const item = document.createElement("div");
+
+      item.innerHTML =
+        hour + "時<br>" +
+        "<span class='sun'>" + icon + "</span><br>" +
+        temp + "℃<br>" +
+        "<small>☔" + (rain ?? "--") + "%</small>";
+
+      hourly.appendChild(item);
+
+    });
+
+  } catch (error) {
+
+    console.error(error);
+
+    document.getElementById("hourly").textContent =
+      "天気予報を取得できませんでした";
+
+  }
+
+}
+
+loadWeather();
+
+// 30分ごとに更新
+
+setInterval(loadWeather, 30 * 60 * 1000);
+
+</script>
+
+
+<script>
+
+/* =====================================
+   公共交通機関情報
+===================================== */
+
+const RAIL_API =
+  "https://nagoya-taxi-rail-api.megane-hiroyuki-5005.workers.dev/rail";
+
+
+async function loadTrainInfo() {
+
+  const area =
+    document.getElementById("trainAlert");
+
+  try {
+
+    const response = await fetch(RAIL_API, {
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("鉄道情報を取得できません");
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data.運行情報)) {
+      throw new Error("データ形式が正しくありません");
+    }
+
+    const alerts = data.運行情報.filter(item => {
+
+      const status = item.運行状況 || "";
+
+      return (
+        status.includes("運休") ||
+        status.includes("運転見合わせ")
+      );
+
+    });
+
+    area.replaceChildren();
+
+    if (alerts.length === 0) {
+
+      area.textContent =
+        "🟢 愛知県内の対象運休情報なし";
+
+    } else {
+
+      alerts.forEach(item => {
+
+        const div = document.createElement("div");
+
+        div.style.marginBottom = "12px";
+
+        div.textContent =
+          "🔴 " + item.路線名 +
+          "：" + item.運行状況;
+
+        area.appendChild(div);
+
+      });
+
+    }
+
+    const updated = document.createElement("small");
+
+    updated.style.display = "block";
+    updated.style.marginTop = "10px";
+
+    const updateTime = data.確認日時
+      ? new Date(data.確認日時).toLocaleTimeString("ja-JP", {
+          timeZone: "Asia/Tokyo",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        })
+      : "不明";
+
+    updated.textContent =
+      "最終確認 " + updateTime;
+
+    area.appendChild(updated);
+
+  } catch (error) {
+
+    console.error(error);
+
+    area.textContent =
+      "⚪ 鉄道運行情報：未確認";
+
+  }
+
+}
+
+loadTrainInfo();
+
+// 5分ごとに更新
+
+setInterval(loadTrainInfo, 5 * 60 * 1000);
+
+</script>
+
+
+<script>
+
+/* =====================================
+   セントレア到着便
+===================================== */
+
+const FLIGHT_API =
+  "https://nagoya-taxi-rail-api.megane-hiroyuki-5005.workers.dev/flights";
+
+
+async function loadFlightInfo() {
+
+  const area =
+    document.getElementById("flightAlert");
+
+  try {
+
+    const response = await fetch(FLIGHT_API, {
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("航空便情報を取得できません");
+    }
+
+    const data = await response.json();
+
+    if (
+      data.状態 !== "確認済み" ||
+      !Array.isArray(data.該当便)
+    ) {
+      throw new Error("航空便情報が未確認です");
+    }
+
+    area.replaceChildren();
+
+    if (data.該当便.length === 0) {
+
+      area.textContent =
+        "🟢 深夜到着に該当する遅延便なし";
+
+    } else {
+
+      data.該当便.forEach(flight => {
+
+        const div = document.createElement("div");
+
+        div.style.marginBottom = "12px";
+
+        div.textContent =
+          "🔴 " +
+          (flight.便名 || "便名未確認") +
+          "　" +
+          (flight.出発地 || "") +
+          "　到着見込み：" +
+          (flight.最新の到着見込み時刻 || "未確認");
+
+        area.appendChild(div);
+
+      });
+
+    }
+
+    const updated = document.createElement("small");
+
+    updated.style.display = "block";
+    updated.style.marginTop = "10px";
+
+    const updateTime = data.確認日時
+      ? new Date(data.確認日時).toLocaleTimeString("ja-JP", {
+          timeZone: "Asia/Tokyo",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        })
+      : "不明";
+
+    updated.textContent =
+      "最終確認 " + updateTime;
+
+    area.appendChild(updated);
+
+  } catch (error) {
+
+    console.error(error);
+
+    area.textContent =
+      "⚪ セントレア到着便情報：未確認";
+
+  }
+
+}
+
+loadFlightInfo();
+
+// 5分ごとに更新
+
+setInterval(loadFlightInfo, 5 * 60 * 1000);
+
+</script>
+
+
+<script>
+
+/* =====================================
+   イベント情報
+===================================== */
+
+const EVENT_API =
+  "https://nagoya-taxi-rail-api.megane-hiroyuki-5005.workers.dev/events";
+
+
+async function loadEvents() {
+
+  const area =
+    document.getElementById("eventList");
+
+  try {
+
+    const response = await fetch(EVENT_API, {
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("イベント情報を取得できません");
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data.イベント)) {
+      throw new Error("イベント情報の形式が不正です");
+    }
+
+    area.replaceChildren();
+
+    if (data.イベント.length === 0) {
+
+      area.textContent =
+        "本日・明日のイベント情報なし";
+
+    } else {
+
+      data.イベント.forEach(event => {
+
+        const div = document.createElement("div");
+
+        div.className = "event";
+
+        div.textContent =
+          (event.施設名 || "") + "\n" +
+          (event.イベント名 || "") + "\n" +
+          "開催日：" + (event.開催日 || "未確認") + "\n" +
+          "開始：" + (event.開始時刻 || "未確認") + "\n" +
+          "終了予定：" +
+          (event.終了予定時刻 || "未確認");
+
+        area.appendChild(div);
+
+      });
+
+    }
+
+    const updated = document.createElement("small");
+
+    updated.style.display = "block";
+    updated.style.marginTop = "10px";
+
+    const updateTime = data.確認日時
+      ? new Date(data.確認日時).toLocaleTimeString("ja-JP", {
+          timeZone: "Asia/Tokyo",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        })
+      : "不明";
+
+    updated.textContent =
+      "最終確認 " + updateTime;
+
+    area.appendChild(updated);
+
+  } catch (error) {
+
+    console.error(error);
+
+    area.textContent =
+      "イベント情報：未確認";
+
+  }
+
+}
+
+loadEvents();
+
+// 30分ごとに更新
+
+setInterval(loadEvents, 30 * 60 * 1000);
+
+</script>
+
+</body>
+</html>
