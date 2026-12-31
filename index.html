@@ -39,9 +39,9 @@ body {
 /* ===== 日付・時刻・駅選 ===== */
 
 .date-station-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
   gap: 8px;
   margin-bottom: 18px;
 }
@@ -51,7 +51,7 @@ body {
 }
 
 .date {
-  font-size: clamp(21px, 5.8vw, 38px);
+  font-size: clamp(18px, 4.5vw, 30px);
   font-weight: bold;
   white-space: nowrap;
 }
@@ -74,6 +74,7 @@ body {
   font-size: clamp(20px, 5vw, 32px);
   font-weight: bold;
   white-space: nowrap;
+  transform: translateY(-14px);
 }
 
 #stationColor {
@@ -241,6 +242,81 @@ body {
 .weather-card .sun {
   font-size: 19px;
 }
+/* ===== 3時間後・6時間後の天気予報 ===== */
+
+.weather-card {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: 0;
+  padding: 8px 12px;
+  background: white;
+  color: #17263d;
+  border-radius: 16px;
+}
+
+.future-weather {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.weather-item {
+  min-width: 65px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.weather-icon {
+  font-size: 24px;
+  margin: 4px 0;
+}
+/* 高速道路状況と天気予報を横並びにする */
+.expressway-weather-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.expressway-card {
+  background: white;
+  color: #17263d;
+  border-radius: 18px;
+  padding: 12px;
+  min-width: 0;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.expressway-weather-row .weather-card {
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .expressway-weather-row {
+    gap: 6px;
+  }
+
+  .expressway-card {
+    padding: 8px;
+  }
+}
+/* 天気予報と駅選のカードサイズを統一 */
+.date-station-row > .weather-card,
+.date-station-row > .station-badge {
+  width: 100%;
+  height: 90px;
+  box-sizing: border-box;
+  margin: 0;
+  transform: none;
+}
+/* 天気予報と駅選を少し上に移動 */
+.date-station-row > .weather-card,
+.date-station-row > .station-badge {
+  transform: translateY(-12px);
+}
 </style>
 </head>
 
@@ -259,6 +335,25 @@ body {
       <div class="clock" id="clock"></div>
 
     </div>
+<div class="card weather-card">
+
+  <div class="future-weather">
+
+    <div class="weather-item">
+      <div>3時間後</div>
+      <div class="weather-icon" id="weather3">--</div>
+      <div id="rain3">☔ --%</div>
+    </div>
+
+    <div class="weather-item">
+      <div>6時間後</div>
+      <div class="weather-icon" id="weather6">--</div>
+      <div id="rain6">☔ --%</div>
+    </div>
+
+  </div>
+
+</div>
 
     <div class="station-badge">
 
@@ -303,30 +398,18 @@ body {
   </div>
 
 
+
 <!-- ===== 天気予報 ===== -->
-<!-- ===== 天気予報 ===== -->
 
-<div class="card weather-card">
-
-  <div class="temperature">
-
-    <div>
-      最高気温
-      <div class="high" id="high">--℃</div>
-    </div>
-
-    <div>
-      最低気温
-      <div class="low" id="low">--℃</div>
-    </div>
-
+<div class="expressway-card">
+  <h3>🛣️ 高速道路状況</h3>
+  <div id="expresswayStatus">
+    高速道路情報を読み込み中...
   </div>
-
-  <div class="hourly" id="hourly">
-    天気予報を取得中...
-  </div>
-
 </div>
+
+
+
 
 
 <!-- ===== イベント情報 ===== -->
@@ -485,10 +568,9 @@ async function loadWeather() {
     "https://api.open-meteo.com/v1/forecast" +
     "?latitude=35.1815" +
     "&longitude=136.9066" +
-    "&daily=temperature_2m_max,temperature_2m_min" +
-    "&hourly=temperature_2m,weather_code,precipitation_probability" +
+    "&hourly=weather_code,precipitation_probability" +
     "&timezone=Asia%2FTokyo" +
-    "&forecast_days=1";
+    "&forecast_days=2";
 
   try {
 
@@ -500,61 +582,68 @@ async function loadWeather() {
 
     const data = await response.json();
 
-    document.getElementById("high").textContent =
-      Math.round(data.daily.temperature_2m_max[0]) + "℃";
+    const now = new Date();
 
-    document.getElementById("low").textContent =
-      Math.round(data.daily.temperature_2m_min[0]) + "℃";
+    // 日本時間の現在時刻
+    const japanNow = new Date(
+      now.toLocaleString("en-US", {
+        timeZone: "Asia/Tokyo"
+      })
+    );
 
-    const hours = [6, 9, 12, 15, 18];
+    const currentHour = japanNow.getHours();
 
-    const hourly =
-      document.getElementById("hourly");
+    function showForecast(hoursLater, weatherId, rainId) {
 
-    hourly.innerHTML = "";
+      const targetHour = currentHour + hoursLater;
 
-    hours.forEach(hour => {
+      const targetDate = new Date(japanNow);
 
-      const index = data.hourly.time.findIndex(
-        time => Number(time.slice(11, 13)) === hour
-      );
+      targetDate.setHours(targetHour, 0, 0, 0);
 
-      if (index === -1) return;
+      const year = targetDate.getFullYear();
+      const month = String(targetDate.getMonth() + 1).padStart(2, "0");
+      const day = String(targetDate.getDate()).padStart(2, "0");
+      const hour = String(targetDate.getHours()).padStart(2, "0");
 
-      const temp =
-        Math.round(data.hourly.temperature_2m[index]);
+      const targetTime =
+        `${year}-${month}-${day}T${hour}:00`;
 
-      const code =
-        data.hourly.weather_code[index];
+      const index = data.hourly.time.indexOf(targetTime);
 
-      const rain =
-        data.hourly.precipitation_probability[index];
+      if (index === -1) {
+        document.getElementById(weatherId).textContent = "--";
+        document.getElementById(rainId).textContent = "☔ --%";
+        return;
+      }
 
-      const icon = getWeatherIcon(code);
+      const code = data.hourly.weather_code[index];
+      const rain = data.hourly.precipitation_probability[index];
 
-      const item = document.createElement("div");
+      document.getElementById(weatherId).textContent =
+        getWeatherIcon(code);
 
-      item.innerHTML =
-        hour + "時<br>" +
-        "<span class='sun'>" + icon + "</span><br>" +
-        temp + "℃<br>" +
-        "<small>☔" + (rain ?? "--") + "%</small>";
+      document.getElementById(rainId).textContent =
+        "☔ " + (rain ?? "--") + "%";
 
-      hourly.appendChild(item);
+    }
 
-    });
+    showForecast(3, "weather3", "rain3");
+    showForecast(6, "weather6", "rain6");
 
   } catch (error) {
 
     console.error(error);
 
-    document.getElementById("hourly").textContent =
-      "天気予報を取得できませんでした";
+    document.getElementById("weather3").textContent = "--";
+    document.getElementById("weather6").textContent = "--";
+
+    document.getElementById("rain3").textContent = "☔ --%";
+    document.getElementById("rain6").textContent = "☔ --%";
 
   }
 
 }
-
 loadWeather();
 
 // 30分ごとに更新
@@ -867,7 +956,66 @@ loadEvents();
 // 30分ごとに更新
 
 setInterval(loadEvents, 30 * 60 * 1000);
+// ===== 高速道路情報 =====
+async function loadExpressway() {
+  const area = document.getElementById("expresswayStatus");
 
+  if (!area) return;
+
+  try {
+    const response = await fetch(
+      "https://nagoya-taxi-expressway-api.megane-hiroyuki-5005.workers.dev/expressway",
+      { cache: "no-store" }
+    );
+
+    if (!response.ok) {
+      throw new Error("HTTP " + response.status);
+    }
+
+    const data = await response.json();
+    const items = data["高速道路情報"];
+
+    if (!Array.isArray(items)) {
+      throw new Error("高速道路情報がありません");
+    }
+
+    if (items.length === 0) {
+      area.textContent = "現在、登録されている規制情報はありません。";
+      return;
+    }
+
+    area.innerHTML = "";
+
+    items.forEach(item => {
+      const div = document.createElement("div");
+      div.style.borderBottom = "1px solid #ddd";
+      div.style.padding = "8px 0";
+
+      const road = document.createElement("strong");
+      road.textContent = item["道路名"] || "道路名不明";
+
+      const detail = document.createElement("div");
+      detail.textContent =
+        (item["規制区分"] || "") + " / " +
+        (item["対象区間"] || "") + " / " +
+        (item["現在の状況"] || "");
+
+      div.appendChild(road);
+      div.appendChild(detail);
+      area.appendChild(div);
+    });
+
+  } catch (error) {
+    console.error("高速道路情報取得エラー:", error);
+    area.textContent = "高速道路情報を取得できません";
+  }
+}
+
+// 初回読み込み
+loadExpressway();
+
+// 30分ごとに再取得
+setInterval(loadExpressway, 30 * 60 * 1000);
 </script>
 
 </body>
