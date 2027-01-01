@@ -484,10 +484,295 @@ body {
   </div>
 
 </div>
+<!-- 地下鉄終電情報 -->
+<style>
+#subway-last-train {
+  background: white;
+  border-radius: 22px;
+  padding: 16px;
+  margin: 20px 0;
+  color: #172b4d;
+}
 
+#subway-last-train summary {
+  cursor: pointer;
+  font-weight: bold;
+  padding: 10px;
+}
+
+#subway-last-train > summary {
+  font-size: 22px;
+}
+
+#subway-last-train .subway-line {
+  margin-top: 10px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+#subway-last-train .subway-line summary {
+  background: #f1f5f9;
+  font-size: 18px;
+}
+
+#subway-last-train .train-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-top: 1px solid #eee;
+  font-size: 15px;
+}
+
+#subway-last-train .train-row strong {
+  white-space: nowrap;
+  font-size: 18px;
+}
+
+#subway-last-train .train-row small {
+  display: block;
+  color: #526071;
+}
+
+#subway-last-train .subway-note {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #526071;
+  margin-top: 12px;
+}
+
+#subway-last-train .subway-warning {
+  background: #fff3cd;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+</style>
+
+<details id="subway-last-train">
+  <summary>🚇 地下鉄の終電情報</summary>
+
+  <p id="subway-day-type"></p>
+  <div id="subway-train-list"></div>
+
+  <p class="subway-note">
+    ※通常ダイヤの参考時刻です。
+    運休・臨時運行・ダイヤ改正には自動対応しません。
+  </p>
+
+  <a href="https://www.kotsu.city.nagoya.jp/rp/subway/timetable.html"
+     target="_blank"
+     rel="noopener noreferrer">
+    名古屋市交通局の公式時刻表を確認
+  </a>
+</details>
 
 <script>
+(() => {
+  // 日本の祝日・休日（内閣府公表データ）
+const japaneseHolidays = {
+  2027: [
+    "01-01",
+    "01-11",
+    "02-11",
+    "02-23",
+    "03-21",
+    "03-22",
+    "04-29",
+    "05-03",
+    "05-04",
+    "05-05",
+    "07-19",
+    "08-11",
+    "09-20",
+    "09-23",
+    "10-11",
+    "11-03",
+    "11-23"
+  ]
+};
+  const trains = [
+    {
+      name: "🟡 東山線",
+      rows: [
+        ["高畑", "藤が丘", "23:45", "23:45"],
+        ["高畑", "星ヶ丘", "23:55", "23:55"],
+        ["藤が丘", "高畑", "23:40", "23:40"],
+        ["藤が丘", "岩塚", "23:50", "23:50"]
+      ]
+    },
+    {
+      name: "🟣 名城線",
+      rows: [
+        ["ナゴヤドーム前矢田・左回り", "ナゴヤドーム前矢田", "23:25", "23:25"],
+        ["ナゴヤドーム前矢田・左回り", "瑞穂運動場東", "23:42", "23:43"],
+        ["ナゴヤドーム前矢田・左回り", "新瑞橋", "23:53", "23:53"],
+        ["ナゴヤドーム前矢田・右回り", "ナゴヤドーム前矢田", "23:19", "23:19"],
+        ["ナゴヤドーム前矢田・右回り", "大曽根", "23:29", "23:29"],
+        ["ナゴヤドーム前矢田・右回り", "金山", "23:41", "23:41"],
+        ["ナゴヤドーム前矢田・右回り", "瑞穂運動場東", "23:59", "23:59"],
+        ["ナゴヤドーム前矢田・右回り", "名古屋大学", "00:09", "00:09"]
+      ]
+    },
+    {
+      name: "🔵 名港線",
+      rows: [
+        ["金山", "名古屋港", "00:18", "00:18"],
+        ["名古屋港", "金山", "23:52", "23:52"]
+      ]
+    },
+    {
+      name: "🔴 鶴舞線",
+      rows: [
+        ["上小田井", "赤池", "23:51", "23:51"],
+        ["上小田井", "八事", "00:01", "00:01"],
+        ["赤池", "上小田井", "23:48", "23:48"],
+        ["赤池", "浄心", "23:58", "23:58"]
+      ]
+    },
+    {
+      name: "🟢 桜通線",
+      rows: [
+        ["太閤通", "徳重", "23:50", "23:50"],
+        ["太閤通", "野並", "00:01", "00:01"],
+        ["太閤通", "今池", "00:17", "00:17"],
+        ["徳重", "太閤通", "23:53", "23:53"],
+        ["徳重", "今池", "00:00", "00:00"]
+      ]
+    },
+    {
+      name: "🟤 上飯田線",
+      rows: [
+        ["上飯田", "平安通", "00:11", "00:11"],
+        ["平安通", "犬山", "23:53", "23:44"],
+        ["平安通", "小牧", "00:06", "00:06"],
+        ["平安通", "上飯田", "00:28", "00:28"]
+      ]
+    }
+  ];
 
+  const list = document.getElementById("subway-train-list");
+  const dayLabel = document.getElementById("subway-day-type");
+
+  // 日本時間の年月日と曜日を取得
+  function getJapanDate() {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Tokyo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short"
+    }).formatToParts(new Date());
+
+    const p = {};
+    parts.forEach(x => p[x.type] = x.value);
+    return p;
+  }
+
+  function renderLastTrains() {
+    const d = getJapanDate();
+
+    const weekend = ["Sat", "Sun"].includes(d.weekday);
+
+const year = Number(d.year);
+const md = d.month + "-" + d.day;
+
+const holidayData = japaneseHolidays[year];
+
+const holiday = holidayData
+  ? holidayData.includes(md)
+  : false;
+
+const useHoliday = weekend || holiday;
+
+   
+
+    // 年末年始は通常時刻を表示しない
+    const special =
+      md === "12-31" ||
+      md === "01-01" ||
+      md === "01-02" ||
+      md === "01-03";
+
+    list.replaceChildren();
+    if (!holidayData) {
+  dayLabel.textContent = "⚠️ 祝日データ未登録";
+
+  const warning = document.createElement("div");
+  warning.className = "subway-warning";
+  warning.textContent =
+    "この年の祝日データが未登録です。公式時刻表をご確認ください。";
+
+  list.appendChild(warning);
+  return;
+}
+
+
+    if (special) {
+      dayLabel.textContent = "⚠️ 年末年始・特別ダイヤ";
+
+      const warning = document.createElement("div");
+      warning.className = "subway-warning";
+      warning.textContent =
+        "通常の終電時刻は表示していません。公式時刻表をご確認ください。";
+
+      list.appendChild(warning);
+      return;
+    }
+
+    dayLabel.textContent =
+      useHoliday
+        ? "📅 土休日ダイヤ"
+        : "📅 平日ダイヤ";
+
+    trains.forEach(line => {
+      const details = document.createElement("details");
+      details.className = "subway-line";
+
+      const summary = document.createElement("summary");
+      summary.textContent = line.name;
+      details.appendChild(summary);
+
+      line.rows.forEach(row => {
+        const item = document.createElement("div");
+        item.className = "train-row";
+
+        const info = document.createElement("div");
+
+        const station = document.createElement("div");
+        station.textContent = row[0] + " 発";
+
+        const destination = document.createElement("small");
+        destination.textContent = "→ " + row[1] + " 行き";
+
+        info.appendChild(station);
+        info.appendChild(destination);
+
+        const time = document.createElement("strong");
+        const value = useHoliday ? row[3] : row[2];
+
+        time.textContent = value;
+
+        item.appendChild(info);
+        item.appendChild(time);
+
+        details.appendChild(item);
+      });
+
+      list.appendChild(details);
+    });
+  }
+
+  renderLastTrains();
+
+  // 日付が変わった場合に表示を更新
+  setInterval(renderLastTrains, 60000);
+})();
+</script>
+
+<script>
 /* =====================================
    日付・時刻・駅選
 ===================================== */
