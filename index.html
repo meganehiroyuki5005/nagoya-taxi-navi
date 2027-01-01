@@ -245,7 +245,7 @@ body {
 /* ===== 3時間後・6時間後の天気予報 ===== */
 
 .weather-card {
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
   margin-left: auto;
   margin-right: 0;
@@ -316,6 +316,61 @@ body {
 .date-station-row > .weather-card,
 .date-station-row > .station-badge {
   transform: translateY(-12px);
+}
+/* 天気予報カードのはみ出し防止 */
+.date-station-row > .weather-card {
+  min-width: 0;
+  padding: 6px 4px;
+  overflow: hidden;
+}
+
+.date-station-row .future-weather {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+}
+
+.date-station-row .weather-item {
+  min-width: 0;
+  font-size: 10px;
+}
+
+.date-station-row .weather-icon {
+  font-size: 20px;
+  line-height: 1.2;
+}
+/* スマートフォン用：天気予報のはみ出し防止 */
+@media (max-width: 480px) {
+
+  .date-station-row .weather-card {
+    padding: 4px 2px;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .date-station-row .future-weather {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    width: 100%;
+  }
+
+  .date-station-row .weather-item {
+    min-width: 0;
+    font-size: 8px;
+    text-align: center;
+  }
+
+  .date-station-row .weather-icon {
+    font-size: 16px;
+    margin: 2px 0;
+  }
+
+  .date-station-row #rain3,
+  .date-station-row #rain6 {
+    font-size: 8px;
+  }
 }
 </style>
 </head>
