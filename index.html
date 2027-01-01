@@ -324,12 +324,6 @@ body {
   overflow: hidden;
 }
 
-.date-station-row .future-weather {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  width: 100%;
-}
 
 .date-station-row .weather-item {
   min-width: 0;
@@ -351,19 +345,22 @@ body {
 
   .date-station-row .future-weather {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns:  repeat(2, minmax(0, 1fr));
     gap: 0;
     width: 100%;
   }
 
   .date-station-row .weather-item {
     min-width: 0;
-    font-size: 8px;
-    text-align: center;
-  }
+  width: 100%;
+  font-size: 7px;
+  line-height: 1.1;
+  text-align: center;
+  overflow: hidden;
+}
 
   .date-station-row .weather-icon {
-    font-size: 16px;
+    font-size: 13px;
     margin: 2px 0;
   }
 
